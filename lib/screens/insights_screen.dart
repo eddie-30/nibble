@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/meal_log.dart';
 import '../theme.dart';
-import 'package:flutter/foundation.dart';
-import '../debug_data.dart';
-import '../notifications.dart';
 
 const _amber = Color(0xFFE6BC6A);
 const _redish = Color(0xFFC8553D);
@@ -282,37 +279,6 @@ class InsightsScreen extends StatelessWidget {
                       'Nothing to flag',
                       'Your week looks steady so far.',
                     ),
-                ],
-                if (kDebugMode) ...[
-                  const SizedBox(height: 24),
-                  Text(
-                    'Debug tools',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: context.muted,
-                    ),
-                  ),
-                  Wrap(
-                    children: [
-                      TextButton(
-                        onPressed: loadSampleWeek,
-                        child: const Text('Load sample week'),
-                      ),
-                      TextButton(
-                        onPressed: () => Hive.box('meals').clear(),
-                        child: const Text('Clear all meals'),
-                      ),
-                      TextButton(
-                        onPressed: () => showLateWarning('11:02 PM'),
-                        child: const Text('Test warning'),
-                      ),
-                      TextButton(
-                        onPressed: scheduleTest,
-                        child: const Text('Remind in 1 min'),
-                      ),
-                    ],
-                  ),
                 ],
               ],
             );

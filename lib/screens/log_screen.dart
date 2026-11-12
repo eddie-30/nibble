@@ -25,6 +25,7 @@ class _LogScreenState extends State<LogScreen> {
 
   Future<void> _save() async {
     final now = DateTime.now();
+    final timeLabel = TimeOfDay.fromDateTime(now).format(context);
     final text = _note.text.trim();
     final log = MealLog(
       id: now.microsecondsSinceEpoch.toString(),
@@ -36,7 +37,7 @@ class _LogScreenState extends State<LogScreen> {
     final box = Hive.box('meals');
     await box.put(log.id, log.toMap());
     if (log.isLate) {
-      await showLateWarning(TimeOfDay.fromDateTime(log.time).format(context));
+      await showLateWarning(timeLabel);
     }
     debugPrint('Saved meals: ${box.length}');
     if (mounted) Navigator.pop(context);

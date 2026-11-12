@@ -47,7 +47,8 @@ Future<void> requestNotificationPermission() async {
   try {
     await _plugin
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
+          AndroidFlutterLocalNotificationsPlugin
+        >()
         ?.requestNotificationsPermission();
   } catch (e) {
     debugPrint('Permission request failed: $e');
@@ -55,24 +56,25 @@ Future<void> requestNotificationPermission() async {
 }
 
 NotificationDetails _mealDetails() => NotificationDetails(
-      android: const AndroidNotificationDetails(
-        'meal_reminders',
-        'Meal reminders',
-        importance: Importance.high,
-      ),
-      windows: const WindowsNotificationDetails(),
-    );
+  android: const AndroidNotificationDetails(
+    'meal_reminders',
+    'Meal reminders',
+    importance: Importance.high,
+  ),
+  windows: const WindowsNotificationDetails(),
+);
 
 Future<void> scheduleReminders() async {
   try {
     final now = DateTime.now();
-    final loggedToday = Hive.box('meals')
-        .values
+    final loggedToday = Hive.box('meals').values
         .map((m) => MealLog.fromMap(m as Map))
-        .where((m) =>
-            m.time.year == now.year &&
-            m.time.month == now.month &&
-            m.time.day == now.day)
+        .where(
+          (m) =>
+              m.time.year == now.year &&
+              m.time.month == now.month &&
+              m.time.day == now.day,
+        )
         .map((m) => m.type)
         .toSet();
 
@@ -111,7 +113,9 @@ Future<void> scheduleTest() async {
       title: 'Test reminder',
       body: 'Scheduled notifications are working.',
       scheduledDate: tz.TZDateTime.from(
-          DateTime.now().add(const Duration(minutes: 1)), tz.UTC),
+        DateTime.now().add(const Duration(minutes: 1)),
+        tz.UTC,
+      ),
       notificationDetails: _mealDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
