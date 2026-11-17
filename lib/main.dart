@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'models/meal_log.dart';
+import 'notifications.dart';
 import 'screens/home_shell.dart';
 import 'theme.dart';
-import 'notifications.dart';
 
 Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   await Hive.openBox('meals');
   await Hive.openBox('settings');
+
   await initNotifications();
   await scheduleReminders();
   Hive.box('meals').listenable().addListener(scheduleReminders);
+  Hive.box('settings').listenable().addListener(scheduleReminders);
+
   runApp(const NibbleApp());
   requestNotificationPermission();
 }
@@ -39,7 +43,7 @@ class NibbleApp extends StatelessWidget {
       case 'dark':
         return ThemeMode.dark;
       default:
-        return ThemeMode.system; // until you press the button
+        return ThemeMode.system;
     }
   }
 

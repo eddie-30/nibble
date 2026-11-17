@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/meal_log.dart';
+import '../notifications.dart';
 import '../theme.dart';
 
 const _amber = Color(0xFFE6BC6A);
@@ -280,6 +281,11 @@ class InsightsScreen extends StatelessWidget {
                       'Your week looks steady so far.',
                     ),
                 ],
+                const SizedBox(height: 24),
+                TextButton(
+                  onPressed: scheduleTest,
+                  child: const Text('Remind in 1 min'),
+                ),
               ],
             );
           },

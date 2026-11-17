@@ -17,10 +17,32 @@ Future<void> initNotifications() async {
         guid: 'b3f1c2a4-5d6e-4f70-8a91-2c3d4e5f6a7b',
       ),
     );
-    await _plugin.initialize(settings: settings);
+    await _plugin.initialize(
+      settings: settings,
+      onDidReceiveNotificationResponse: _handleResponse,
+    );
+
+    // If the app was closed and the "I ate" button launched it:
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp ?? false) {
+      final response = launch!.notificationResponse;
+      if (response != null) _handleResponse(response);
+    }
   } catch (e) {
     debugPrint('Notification setup failed: $e');
   }
+}
+
+void _handleResponse(NotificationResponse r) {
+  if (r.actionId != 'ate') return;
+  final type = MealType.values.asNameMap()[r.payload];
+  if (type == null) return;
+  final now = DateTime.now();
+  final id = now.microsecondsSinceEpoch.toString();
+  Hive.box('meals').put(
+    id,
+    MealLog(id: id, time: now, type: type, rating: Rating.okay).toMap(),
+  );
 }
 
 Future<void> showLateWarning(String time) async {
@@ -60,12 +82,19 @@ NotificationDetails _mealDetails() => NotificationDetails(
     'meal_reminders',
     'Meal reminders',
     importance: Importance.high,
+    actions: [
+      AndroidNotificationAction('ate', 'I ate', showsUserInterface: true),
+    ],
   ),
   windows: const WindowsNotificationDetails(),
 );
 
 Future<void> scheduleReminders() async {
   try {
+    if (!remindersOn) {
+      await _plugin.cancelAll();
+      return;
+    }
     final now = DateTime.now();
     final loggedToday = Hive.box('meals').values
         .map((m) => MealLog.fromMap(m as Map))
@@ -79,14 +108,15 @@ Future<void> scheduleReminders() async {
         .toSet();
 
     for (final type in [MealType.breakfast, MealType.lunch, MealType.dinner]) {
-      final typical = typicalMinutes(type);
       for (var day = 0; day < 3; day++) {
         final id = 100 + type.index * 10 + day;
         await _plugin.cancel(id: id);
+
+        final base = DateTime(now.year, now.month, now.day + day);
+        final typical = typicalMinutes(type, forDay: base);
         if (typical == null) continue;
         if (day == 0 && loggedToday.contains(type)) continue;
 
-        final base = DateTime(now.year, now.month, now.day + day);
         final when = base.add(Duration(minutes: typical - leadMinutes));
         if (!when.isAfter(now)) continue;
 
@@ -97,6 +127,7 @@ Future<void> scheduleReminders() async {
           scheduledDate: tz.TZDateTime.from(when, tz.UTC),
           notificationDetails: _mealDetails(),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: type.name,
         );
       }
     }
@@ -118,6 +149,7 @@ Future<void> scheduleTest() async {
       ),
       notificationDetails: _mealDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: 'lunch',
     );
   } catch (e) {
     debugPrint('Test scheduling failed: $e');

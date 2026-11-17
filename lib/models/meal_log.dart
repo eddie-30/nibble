@@ -1,3 +1,5 @@
+import '../settings.dart';
+
 enum MealType { breakfast, lunch, dinner, snack }
 enum Rating { good, okay, bad }
 
@@ -17,7 +19,7 @@ class MealLog {
   });
 
   // A meal counts as "late" at or after 10 PM
-  bool get isLate => time.hour >= 22;
+  bool get isLate => time.hour >= lateHour;
 
   Map<String, dynamic> toMap() => {
         'id': id,

@@ -4,6 +4,7 @@ import '../models/meal_log.dart';
 import 'package:flutter/material.dart';
 import '../theme.dart';
 import '../habits.dart';
+import 'settings_screen.dart';
 
 const muted = Color(0xFF5B6B62);
 
@@ -111,6 +112,16 @@ class TodayScreen extends StatelessWidget {
                       ),
                     ),
                     const ThemeToggle(),
+                    IconButton(
+                      tooltip: 'Settings',
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const SettingsScreen(),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 20),
