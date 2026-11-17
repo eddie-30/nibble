@@ -3,6 +3,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../models/meal_log.dart';
 import '../notifications.dart';
 import '../theme.dart';
+import '../settings.dart';
 
 const _amber = Color(0xFFE6BC6A);
 const _redish = Color(0xFFC8553D);
@@ -14,6 +15,7 @@ bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
 String _fmtGap(Duration d) => '${d.inHours}h ${d.inMinutes % 60}m';
+String _hourLabel(int h) => '${h > 12 ? h - 12 : h} PM';
 
 class InsightsScreen extends StatelessWidget {
   const InsightsScreen({super.key});
@@ -188,7 +190,7 @@ class InsightsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Green: all three meals, nothing after 10 PM. Amber: missed one or ate late. Grey: no data.',
+                          'Green: all three meals, nothing after ${_hourLabel(lateHour)}. Amber: missed one or ate late. Grey: no data.',
                           style: TextStyle(fontSize: 12, color: context.muted),
                         ),
                       ],
@@ -266,7 +268,7 @@ class InsightsScreen extends StatelessWidget {
                     _tile(
                       context,
                       'Late-night meals',
-                      '$lateCount meal${lateCount == 1 ? '' : 's'} logged after 10 PM.',
+                      '$lateCount meal${lateCount == 1 ? '' : 's'} logged after ${_hourLabel(lateHour)}.',
                     ),
                   if (longGap)
                     _tile(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import '../habits.dart';
 import 'settings_screen.dart';
+import '../clock.dart';
 
 const muted = Color(0xFF5B6B62);
 
@@ -58,6 +59,7 @@ class TodayScreen extends StatelessWidget {
           listenable: Listenable.merge([
             Hive.box('meals').listenable(),
             Hive.box('settings').listenable(),
+            clockTick,
           ]),
           builder: (context, _) {
             final box = Hive.box('meals');
@@ -83,95 +85,105 @@ class TodayScreen extends StatelessWidget {
             final todayKey = '${now.year}-${now.month}-${now.day}';
             final dismissed =
                 Hive.box('settings').get('lateDismissed') == todayKey;
-            return ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            dateLabel(now),
-                            style: TextStyle(
-                              color: context.muted,
-                              fontWeight: FontWeight.w600,
+            return RefreshIndicator(
+              onRefresh: () async => refreshNow(),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(24),
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              dateLabel(now),
+                              style: TextStyle(
+                                color: context.muted,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Today',
-                            style: TextStyle(
-                              fontSize: 30,
-                              fontWeight: FontWeight.w800,
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Today',
+                              style: TextStyle(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const ThemeToggle(),
-                    IconButton(
-                      tooltip: 'Settings',
-                      icon: const Icon(Icons.settings_outlined),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const SettingsScreen(),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                lateMeals.isNotEmpty && !dismissed
-                    ? LateCard(
-                        meal: lateMeals.last,
-                        onDismiss: () =>
-                            Hive.box('settings').put('lateDismissed', todayKey),
-                      )
-                    : NextUpCard(next: next),
-                const SizedBox(height: 20),
-                const Text(
-                  "Today's meals",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                if (meals.isEmpty)
-                  Text(
-                    'Nothing logged yet today.',
-                    style: TextStyle(color: context.muted),
-                  ),
-                for (final m in meals)
-                  Dismissible(
-                    key: ValueKey(m.id),
-                    direction: DismissDirection.endToStart,
-                    background: Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.only(right: 24),
-                      alignment: Alignment.centerRight,
-                      decoration: BoxDecoration(
-                        color: red,
-                        borderRadius: BorderRadius.circular(18),
+                      const ThemeToggle(),
+                      IconButton(
+                        tooltip: 'Settings',
+                        icon: const Icon(Icons.settings_outlined),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const SettingsScreen(),
+                          ),
+                        ),
                       ),
-                      child: const Icon(
-                        Icons.delete_outline,
-                        color: Colors.white,
+                      IconButton(
+                        tooltip: 'Refresh',
+                        icon: const Icon(Icons.refresh),
+                        onPressed: refreshNow,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  lateMeals.isNotEmpty && !dismissed
+                      ? LateCard(
+                          meal: lateMeals.last,
+                          onDismiss: () => Hive.box(
+                            'settings',
+                          ).put('lateDismissed', todayKey),
+                        )
+                      : NextUpCard(next: next),
+                  const SizedBox(height: 20),
+                  const Text(
+                    "Today's meals",
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 10),
+                  if (meals.isEmpty)
+                    Text(
+                      'Nothing logged yet today.',
+                      style: TextStyle(color: context.muted),
+                    ),
+                  for (final m in meals)
+                    Dismissible(
+                      key: ValueKey(m.id),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.only(right: 24),
+                        alignment: Alignment.centerRight,
+                        decoration: BoxDecoration(
+                          color: red,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.white,
+                        ),
+                      ),
+                      onDismissed: (_) => deleteMeal(context, m),
+                      child: MealRow(
+                        title: cap(m.type.name),
+                        subtitle:
+                            '${TimeOfDay.fromDateTime(m.time).format(context)}'
+                            '${m.note != null ? ' · ${m.note}' : ''}',
+                        chip: m.isLate ? 'Late' : cap(m.rating.name),
+                        done: true,
+                        onDelete: () => deleteMeal(context, m),
                       ),
                     ),
-                    onDismissed: (_) => deleteMeal(context, m),
-                    child: MealRow(
-                      title: cap(m.type.name),
-                      subtitle:
-                          '${TimeOfDay.fromDateTime(m.time).format(context)}'
-                          '${m.note != null ? ' · ${m.note}' : ''}',
-                      chip: m.isLate ? 'Late' : cap(m.rating.name),
-                      done: true,
-                      onDelete: () => deleteMeal(context, m),
-                    ),
-                  ),
-              ],
+                ],
+              ),
             );
           },
         ),

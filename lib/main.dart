@@ -4,6 +4,7 @@ import 'models/meal_log.dart';
 import 'notifications.dart';
 import 'screens/home_shell.dart';
 import 'theme.dart';
+import 'clock.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +16,8 @@ Future<void> main() async {
   await scheduleReminders();
   Hive.box('meals').listenable().addListener(scheduleReminders);
   Hive.box('settings').listenable().addListener(scheduleReminders);
+
+  ClockRefresher().start();
 
   runApp(const NibbleApp());
   requestNotificationPermission();
@@ -53,6 +56,7 @@ class NibbleApp extends StatelessWidget {
       listenable: Listenable.merge([
         Hive.box('meals').listenable(),
         Hive.box('settings').listenable(),
+        clockTick,
       ]),
       builder: (context, _) {
         final late = _hasLateMealToday(Hive.box('meals'));
