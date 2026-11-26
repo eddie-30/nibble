@@ -118,6 +118,7 @@ Future<void> scheduleReminders() async {
         if (day == 0 && loggedToday.contains(type)) continue;
 
         final when = base.add(Duration(minutes: typical - leadMinutes));
+        if (inQuietHours(when.hour * 60 + when.minute)) continue;
         if (!when.isAfter(now)) continue;
 
         await _plugin.zonedSchedule(

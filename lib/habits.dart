@@ -36,3 +36,25 @@ String formatMinutes(int mins) {
   final h12 = h % 12 == 0 ? 12 : h % 12;
   return '$h12:${m.toString().padLeft(2, '0')} $suffix';
 }
+
+/// The unlogged meal whose usual time is closest to the current time.
+MealType? nextMeal(Set<MealType> logged, DateTime now) {
+  const defaults = {
+    MealType.breakfast: 8 * 60,
+    MealType.lunch: 13 * 60,
+    MealType.dinner: 19 * 60,
+  };
+  final nowMin = now.hour * 60 + now.minute;
+  MealType? best;
+  var bestDiff = 1 << 30;
+  for (final e in defaults.entries) {
+    if (logged.contains(e.key)) continue;
+    final target = typicalMinutes(e.key) ?? e.value;
+    final diff = (target - nowMin).abs();
+    if (diff < bestDiff) {
+      best = e.key;
+      bestDiff = diff;
+    }
+  }
+  return best;
+}

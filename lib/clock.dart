@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'notifications.dart';
 
 /// Bump this to make screens re-read the current time.
@@ -11,13 +12,32 @@ void refreshNow() {
   scheduleReminders();
 }
 
+/// Fires whenever meals, settings or the clock change.
+Listenable get appChanges => Listenable.merge([
+      Hive.box('meals').listenable(),
+      Hive.box('settings').listenable(),
+      clockTick,
+    ]);
+
+/// Refresh button for any screen header.
+class RefreshButton extends StatelessWidget {
+  const RefreshButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Refresh',
+        icon: const Icon(Icons.refresh),
+        onPressed: refreshNow,
+      );
+}
+
 /// Refreshes when the app returns to the foreground, and once a minute.
 class ClockRefresher with WidgetsBindingObserver {
-  Timer? _timer;
+
 
   void start() {
     WidgetsBinding.instance.addObserver(this);
-    _timer = Timer.periodic(
+    Timer.periodic(
         const Duration(minutes: 1), (_) => clockTick.value++);
   }
 

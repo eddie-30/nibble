@@ -1,21 +1,28 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/meal_log.dart';
-import '../theme.dart'; // for the green color
 import '../notifications.dart';
+import '../suggestions.dart';
+import '../theme.dart';
+import 'today_screen.dart' show dateLabel;
 
 class LogScreen extends StatefulWidget {
   final MealType initialType;
-  const LogScreen({super.key, this.initialType = MealType.lunch});
+  final MealLog? editing;
+  const LogScreen({super.key, this.initialType = MealType.lunch, this.editing});
 
   @override
   State<LogScreen> createState() => _LogScreenState();
 }
 
 class _LogScreenState extends State<LogScreen> {
-  late MealType _type = widget.initialType;
-  Rating _rating = Rating.good;
-  final _note = TextEditingController();
+  late MealType _type = widget.editing?.type ?? widget.initialType;
+  late Rating _rating = widget.editing?.rating ?? Rating.good;
+  late DateTime _when = widget.editing?.time ?? DateTime.now();
+  late bool _customTime = widget.editing != null;
+  late final TextEditingController _note = TextEditingController(
+    text: widget.editing?.note ?? '',
+  );
 
   @override
   void dispose() {
@@ -23,35 +30,73 @@ class _LogScreenState extends State<LogScreen> {
     super.dispose();
   }
 
+  Future<void> _pickTime() async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _when,
+      firstDate: now.subtract(const Duration(days: 30)),
+      lastDate: now,
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_when),
+    );
+    if (time == null || !mounted) return;
+
+    var picked = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (picked.isAfter(now)) picked = now; // can't log the future
+    setState(() {
+      _when = picked;
+      _customTime = true;
+    });
+  }
+
   Future<void> _save() async {
     final now = DateTime.now();
-    final timeLabel = TimeOfDay.fromDateTime(now).format(context);
+    final editing = widget.editing;
+    final when = _customTime ? _when : now;
     final text = _note.text.trim();
     final log = MealLog(
-      id: now.microsecondsSinceEpoch.toString(),
-      time: now,
+      id: editing?.id ?? now.microsecondsSinceEpoch.toString(),
+      time: when,
       type: _type,
       rating: _rating,
       note: text.isEmpty ? null : text,
     );
-    final box = Hive.box('meals');
-    await box.put(log.id, log.toMap());
-    if (log.isLate) {
+    final timeLabel = TimeOfDay.fromDateTime(when).format(context);
+
+    await Hive.box('meals').put(log.id, log.toMap());
+
+    // Only warn if the late meal just happened, not for one logged afterwards.
+    if (editing == null && log.isLate && now.difference(when).inMinutes < 120) {
       await showLateWarning(timeLabel);
     }
-    debugPrint('Saved meals: ${box.length}');
     if (mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final now = TimeOfDay.now().format(context);
+    final shown = _customTime ? _when : DateTime.now();
+    final timeText = TimeOfDay.fromDateTime(shown).format(context);
+    final whenText = _customTime
+        ? '${dateLabel(shown)} · $timeText'
+        : 'Now · $timeText';
+    final foods = foodSuggestions(_type);
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Text(
-          'Log a meal',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          widget.editing == null ? 'Log a meal' : 'Edit meal',
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(
@@ -59,17 +104,48 @@ class _LogScreenState extends State<LogScreen> {
         children: [
           const Text('When', style: TextStyle(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: context.card,
+          Material(
+            color: context.card,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
               borderRadius: BorderRadius.circular(16),
-            ),
-            child: Text(
-              'Now · $now',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              onTap: _pickTime,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        whenText,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      _customTime ? 'Change' : 'Set time',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: context.accentText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
+          if (_customTime && widget.editing == null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => setState(() {
+                  _customTime = false;
+                  _when = DateTime.now();
+                }),
+                child: const Text('Back to now'),
+              ),
+            ),
           const SizedBox(height: 22),
           const Text('Meal', style: TextStyle(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
@@ -120,19 +196,39 @@ class _LogScreenState extends State<LogScreen> {
               ),
             ),
           ),
+          if (foods.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Your usual ${_type.name}',
+              style: TextStyle(fontSize: 13, color: context.muted),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final f in foods)
+                  ActionChip(
+                    label: Text(f),
+                    onPressed: () => setState(() => _note.text = f),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 24),
           SizedBox(
             height: 56,
             child: FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
               ),
               onPressed: _save,
-              child: const Text(
-                'Save meal',
+              child: Text(
+                widget.editing == null ? 'Save meal' : 'Save changes',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
               ),
             ),

@@ -1,11 +1,12 @@
 import 'log_screen.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/meal_log.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 import '../habits.dart';
 import 'settings_screen.dart';
 import '../clock.dart';
+import 'history_screen.dart';
 
 const muted = Color(0xFF5B6B62);
 
@@ -56,11 +57,7 @@ class TodayScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: Listenable.merge([
-            Hive.box('meals').listenable(),
-            Hive.box('settings').listenable(),
-            clockTick,
-          ]),
+          listenable: appChanges,
           builder: (context, _) {
             final box = Hive.box('meals');
             final now = DateTime.now();
@@ -76,11 +73,7 @@ class TodayScreen extends StatelessWidget {
                     .toList()
                   ..sort((a, b) => a.time.compareTo(b.time));
             final logged = meals.map((m) => m.type).toSet();
-            final next = [
-              MealType.breakfast,
-              MealType.lunch,
-              MealType.dinner,
-            ].where((t) => !logged.contains(t)).firstOrNull;
+            final next = nextMeal(logged, now);
             final lateMeals = meals.where((m) => m.isLate).toList();
             final todayKey = '${now.year}-${now.month}-${now.day}';
             final dismissed =
@@ -127,11 +120,7 @@ class TodayScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Refresh',
-                        icon: const Icon(Icons.refresh),
-                        onPressed: refreshNow,
-                      ),
+                      const RefreshButton(),
                     ],
                   ),
                   const SizedBox(height: 20),
@@ -144,9 +133,27 @@ class TodayScreen extends StatelessWidget {
                         )
                       : NextUpCard(next: next),
                   const SizedBox(height: 20),
-                  const Text(
-                    "Today's meals",
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          "Today's meals",
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const HistoryScreen(),
+                          ),
+                        ),
+                        child: const Text('History'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   if (meals.isEmpty)
@@ -172,14 +179,22 @@ class TodayScreen extends StatelessWidget {
                         ),
                       ),
                       onDismissed: (_) => deleteMeal(context, m),
-                      child: MealRow(
-                        title: cap(m.type.name),
-                        subtitle:
-                            '${TimeOfDay.fromDateTime(m.time).format(context)}'
-                            '${m.note != null ? ' · ${m.note}' : ''}',
-                        chip: m.isLate ? 'Late' : cap(m.rating.name),
-                        done: true,
-                        onDelete: () => deleteMeal(context, m),
+                      child: GestureDetector(
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => LogScreen(editing: m),
+                          ),
+                        ),
+                        child: MealRow(
+                          title: cap(m.type.name),
+                          subtitle:
+                              '${TimeOfDay.fromDateTime(m.time).format(context)}'
+                              '${m.note != null ? ' · ${m.note}' : ''}',
+                          chip: m.isLate ? 'Late' : cap(m.rating.name),
+                          done: true,
+                          onDelete: () => deleteMeal(context, m),
+                        ),
                       ),
                     ),
                 ],
