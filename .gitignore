@@ -46,3 +46,4 @@ app.*.map.json
 
 config.json
 .vscode/launch.json
+android/build/
